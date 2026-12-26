@@ -77,6 +77,12 @@ if [ "${HTTP_CODE}" = "000" ]; then
   exit 1
 fi
 
+if [ "${HTTP_CODE}" != "200" ] && [ "${HTTP_CODE}" != "302" ]; then
+  echo "ERROR: PHP server returned HTTP ${HTTP_CODE}. PHP error log:"
+  cat "${PHP_LOG}" 2>/dev/null || true
+  exit 1
+fi
+
 echo "[2/3] Starting Cloudflare Tunnel..."
 export CF_TUNNEL_TOKEN
 nohup cloudflared tunnel run --token "${CF_TUNNEL_TOKEN}" > "${TUNNEL_LOG}" 2>&1 &
