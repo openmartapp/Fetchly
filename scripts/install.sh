@@ -26,8 +26,10 @@ echo "[1/6] Updating package repositories..."
 sudo apt-get update -y
 
 echo "[2/6] Installing PHP ${PHP_VERSION} and extensions..."
-sudo apt-get install -y software-properties-common
-sudo add-apt-repository -y ppa:ondrej/php
+sudo apt-get install -y software-properties-common curl gnupg ca-certificates
+# Use packages.sury.org (ondrej PPA is frozen on Ubuntu 22.04+)
+curl -fsSL https://packages.sury.org/php/apt.gpg | sudo gpg --dearmor -o /usr/share/keyrings/sury-php-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/sury-php-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/sury-php.list
 sudo apt-get update -y
 sudo apt-get install -y \
   php${PHP_VERSION} \
