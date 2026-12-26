@@ -76,7 +76,7 @@ sed -i "s/'bw_save' => false,/'bw_save' => true,/" "${RAPIDLEECH_DIR}/configs/co
 
 # Add $secretkey global variable (used by encrypt()/decrypt() in classes/other.php)
 # Must use <?php ?> tags because config.php ends with ?> (anything after is output as HTML)
-echo "<?php\n\$secretkey = '${SECRET_KEY}';\n?>" >> "${RAPIDLEECH_DIR}/configs/config.php"
+printf '<?php\n$secretkey = '\''%s'\'';\n?>\n' "${SECRET_KEY}" >> "${RAPIDLEECH_DIR}/configs/config.php"
 
 # Set file permissions
 chmod 755 "${RAPIDLEECH_DIR}"
