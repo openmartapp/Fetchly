@@ -113,19 +113,16 @@ chmod 777 "${RAPIDLEECH_DIR}/files" 2>/dev/null || true
 chmod 644 "${CONFIG_DIR}/config.php"
 
 echo "[6/6] Patching RapidLeech for PHP 8.x compatibility..."
-# Fix unparenthesized ternary (PHP 8.0+ fatal error) in classes/other.php
+# Fix unparenthesized nested ternary operators (PHP 8.0+ fatal error) in classes/other.php sec2time()
 if [ -f "${RAPIDLEECH_DIR}/classes/other.php" ]; then
-  sed -i 's/return \$enabled ? true : \$is_admin ? true : false;/return (\$enabled ? true : \$is_admin) ? true : false;/' "${RAPIDLEECH_DIR}/classes/other.php"
-  sed -i 's/return \$enabled ? true : \$is_admin ? true : false/return (\$enabled ? true : \$is_admin) ? true : false/' "${RAPIDLEECH_DIR}/classes/other.php"
+  sed -i 's/\$hour = (\$hour > 1) ? \$hour \. " ".lang(129)\. " " : (\$hour == 1) ? \$hour \. " ".lang(130)\. " " : "";/\$hour = (\$hour > 1) ? \$hour . " ".lang(129)." " : ((\$hour == 1) ? \$hour . " ".lang(130)." " : "");/' "${RAPIDLEECH_DIR}/classes/other.php"
+  sed -i 's/\$min = (\$min > 1) ? \$min \. " ".lang(131)\. " " : (\$min == 1) ? \$min \. " ".lang(132)\. " " : "";/\$min = (\$min > 1) ? \$min . " ".lang(131)." " : ((\$min == 1) ? \$min . " ".lang(132)." " : "");/' "${RAPIDLEECH_DIR}/classes/other.php"
+  sed -i 's/\$sec = (\$sec > 1) ? \$sec \. " ".lang(133) : (\$sec == 1 || \$sec == 0) ? \$sec \. " ".lang(134) : "";/\$sec = (\$sec > 1) ? \$sec . " ".lang(133) : ((\$sec == 1 || \$sec == 0) ? \$sec . " ".lang(134) : "");/' "${RAPIDLEECH_DIR}/classes/other.php"
 fi
-# Guard constant redefinition in configs/setup.php
+# Guard constant redefinition in configs/setup.php (index.php defines them first)
 if [ -f "${RAPIDLEECH_DIR}/configs/setup.php" ]; then
-  sed -i 's/define(.*RAPIDLEECH.*/if (!defined("RAPIDLEECH")) { define("RAPIDLEECH", "yes"); }/' "${RAPIDLEECH_DIR}/configs/setup.php"
-  sed -i 's/define(.*CONFIG_DIR.*/if (!defined("CONFIG_DIR")) { define("CONFIG_DIR", "configs/"); }/' "${RAPIDLEECH_DIR}/configs/setup.php"
-fi
-# Define $PHP_SELF if not set (index.php:16)
-if [ -f "${RAPIDLEECH_DIR}/index.php" ]; then
-  sed -i '1i if (!isset($PHP_SELF)) { $PHP_SELF = $_SERVER["PHP_SELF"] ?? ""; }' "${RAPIDLEECH_DIR}/index.php"
+  sed -i "s/define('RAPIDLEECH', 'yes');/if (!defined('RAPIDLEECH')) { define('RAPIDLEECH', 'yes'); }/" "${RAPIDLEECH_DIR}/configs/setup.php"
+  sed -i "s/define ('CONFIG_DIR', 'configs\/');/if (!defined('CONFIG_DIR')) { define('CONFIG_DIR', 'configs\/'); }/" "${RAPIDLEECH_DIR}/configs/setup.php"
 fi
 
 echo "[7/7] Verifying installation..."
