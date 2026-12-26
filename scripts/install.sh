@@ -112,8 +112,24 @@ chmod 666 "${CONFIG_DIR}/files.lst" 2>/dev/null || true
 chmod 777 "${RAPIDLEECH_DIR}/files" 2>/dev/null || true
 chmod 644 "${CONFIG_DIR}/config.php"
 
-echo "[6/6] Verifying installation..."
-php${PHP_VERSION} --version
+echo "[6/6] Patching RapidLeech for PHP 8.x compatibility..."
+# Fix unparenthesized ternary (PHP 8.0+ fatal error) in classes/other.php
+if [ -f "${RAPIDLEECH_DIR}/classes/other.php" ]; then
+  sed -i 's/return \$enabled ? true : \$is_admin ? true : false;/return (\$enabled ? true : \$is_admin) ? true : false;/' "${RAPIDLEECH_DIR}/classes/other.php"
+  sed -i 's/return \$enabled ? true : \$is_admin ? true : false/return (\$enabled ? true : \$is_admin) ? true : false/' "${RAPIDLEECH_DIR}/classes/other.php"
+fi
+# Guard constant redefinition in configs/setup.php
+if [ -f "${RAPIDLEECH_DIR}/configs/setup.php" ]; then
+  sed -i 's/define(.*RAPIDLEECH.*/if (!defined("RAPIDLEECH")) { define("RAPIDLEECH", "yes"); }/' "${RAPIDLEECH_DIR}/configs/setup.php"
+  sed -i 's/define(.*CONFIG_DIR.*/if (!defined("CONFIG_DIR")) { define("CONFIG_DIR", "configs/"); }/' "${RAPIDLEECH_DIR}/configs/setup.php"
+fi
+# Define $PHP_SELF if not set (index.php:16)
+if [ -f "${RAPIDLEECH_DIR}/index.php" ]; then
+  sed -i '1i if (!isset($PHP_SELF)) { $PHP_SELF = $_SERVER["PHP_SELF"] ?? ""; }' "${RAPIDLEECH_DIR}/index.php"
+fi
+
+echo "[7/7] Verifying installation..."
+php7.4 --version
 cloudflared --version
 
 echo "=== Installation complete ==="

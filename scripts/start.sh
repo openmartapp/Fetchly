@@ -51,7 +51,7 @@ fi
 
 echo "[1/3] Starting PHP web server on ${WEB_HOST}:${WEB_PORT}..."
 cd "${RAPIDLEECH_DIR}"
-nohup php -S "${WEB_HOST}:${WEB_PORT}" -t "${RAPIDLEECH_DIR}" > "${PHP_LOG}" 2>&1 &
+nohup php7.4 -S "${WEB_HOST}:${WEB_PORT}" -t "${RAPIDLEECH_DIR}" > "${PHP_LOG}" 2>&1 &
 echo $! > "${PHP_PID_FILE}"
 
 # Wait for PHP server to start
