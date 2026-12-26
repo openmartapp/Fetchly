@@ -103,6 +103,7 @@ cat > "${CONFIG_DIR}/config.php" <<PHPEOF
     'disable_editconfig' => false,
     'disable_phpinfo' => true,
     'disable_debug' => true,
+    'bw_save' => true,
 );
 PHPEOF
 
