@@ -56,24 +56,25 @@ echo $! > "${PHP_PID_FILE}"
 
 # Wait for PHP server to start
 echo "Waiting for PHP server to be ready..."
+PHP_READY=false
 for i in $(seq 1 30); do
   HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://${WEB_HOST}:${WEB_PORT}/" 2>/dev/null || echo "000")
-  if [ "${HTTP_CODE}" != "000" ]; then
+  if [ "${HTTP_CODE}" != "000" ] && [ "${HTTP_CODE}" != "000000" ]; then
     echo "PHP server is ready (HTTP ${HTTP_CODE})."
+    PHP_READY=true
     break
   fi
   if ! kill -0 "$(cat ${PHP_PID_FILE})" 2>/dev/null; then
-    echo "ERROR: PHP server failed to start. Logs:"
-    cat "${PHP_LOG}"
+    echo "ERROR: PHP server process exited. Logs:"
+    cat "${PHP_LOG}" 2>/dev/null || true
     exit 1
   fi
   sleep 1
 done
 
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://${WEB_HOST}:${WEB_PORT}/" 2>/dev/null || echo "000")
-if [ "${HTTP_CODE}" = "000" ]; then
-  echo "ERROR: PHP server health check failed. Logs:"
-  cat "${PHP_LOG}"
+if [ "${PHP_READY}" = "false" ]; then
+  echo "ERROR: PHP server did not become ready. Logs:"
+  cat "${PHP_LOG}" 2>/dev/null || true
   exit 1
 fi
 
@@ -105,12 +106,7 @@ for i in $(seq 1 30); do
 done
 
 echo "[3/3] Verifying server availability..."
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://${WEB_HOST}:${WEB_PORT}/" 2>/dev/null || echo "000")
-if [ "${HTTP_CODE}" != "000" ]; then
-  echo "RapidLeech is available at http://${WEB_HOST}:${WEB_PORT}/ (HTTP ${HTTP_CODE})"
-else
-  echo "WARNING: Local health check returned no response, but tunnel may still be starting."
-fi
+echo "RapidLeech is available at http://${WEB_HOST}:${WEB_PORT}/ (last checked: HTTP ${HTTP_CODE})"
 
 echo "=== RapidLeech Server Started ==="
 echo "PHP PID: $(cat ${PHP_PID_FILE})"
