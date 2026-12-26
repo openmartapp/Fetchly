@@ -78,7 +78,7 @@ if [ "${PHP_READY}" = "false" ]; then
   exit 1
 fi
 
-if [ "${HTTP_CODE}" != "200" ] && [ "${HTTP_CODE}" != "302" ]; then
+if [ "${HTTP_CODE}" != "200" ] && [ "${HTTP_CODE}" != "302" ] && [ "${HTTP_CODE}" != "401" ]; then
   echo "ERROR: PHP server returned HTTP ${HTTP_CODE}. PHP error log:"
   cat "${PHP_LOG}" 2>/dev/null || true
   exit 1
