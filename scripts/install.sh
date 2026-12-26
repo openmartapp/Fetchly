@@ -58,7 +58,8 @@ git clone --branch "${RAPIDLEECH_TAG}" --depth 1 "${RAPIDLEECH_REPO}" "${RAPIDLE
 echo "[5/6] Installing yt-dlp binary..."
 YTDLP_DIR="${RAPIDLEECH_DIR}/bin"
 mkdir -p "${YTDLP_DIR}"
-curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "${YTDLP_DIR}/yt-dlp"
+# Download standalone yt-dlp binary (release that supports Python 3.10 on Ubuntu 22.04)
+curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/download/2024.12.25/yt-dlp -o "${YTDLP_DIR}/yt-dlp"
 chmod +x "${YTDLP_DIR}/yt-dlp"
 
 echo "[6/6] Configuring RapidLeech..."
