@@ -89,7 +89,7 @@ chmod 644 "${CONFIG_DIR}/config.php"
 echo "[7/7] Verifying installation..."
 php7.4 --version
 cloudflared --version
-yt-dlp --version
+"${YTDLP_DIR}/yt-dlp" --version
 
 echo "=== Installation complete ==="
 echo "RapidLeech installed at: ${RAPIDLEECH_DIR}"
