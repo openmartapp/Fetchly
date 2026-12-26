@@ -58,9 +58,20 @@ git clone --branch "${RAPIDLEECH_TAG}" --depth 1 "${RAPIDLEECH_REPO}" "${RAPIDLE
 echo "[5/6] Installing yt-dlp binary..."
 YTDLP_DIR="${RAPIDLEECH_DIR}/bin"
 mkdir -p "${YTDLP_DIR}"
-# Download standalone yt-dlp binary (includes its own Python runtime, no system Python dependency)
-curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "${YTDLP_DIR}/yt-dlp"
-chmod +x "${YTDLP_DIR}/yt-dlp"
+# Install yt-dlp via pip with version compatible with Python 3.10 (Ubuntu 22.04)
+sudo apt-get install -y python3-pip 2>/dev/null || true
+pip3 install --break-system-packages "yt-dlp<2025.01.01" 2>/dev/null || pip3 install "yt-dlp<2025.01.01" --user
+YTDLP_BIN=$(pip3 show yt-dlp 2>/dev/null | grep -i location | cut -d' ' -f2)/yt_dlp/__main__.py
+if [ ! -f "$YTDLP_BIN" ]; then
+  YTDLP_BIN=$(which yt-dlp 2>/dev/null || echo "")
+fi
+if [ -z "$YTDLP_BIN" ]; then
+  # Fallback: download standalone binary
+  curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "${YTDLP_DIR}/yt-dlp"
+  chmod +x "${YTDLP_DIR}/yt-dlp"
+  YTDLP_BIN="${YTDLP_DIR}/yt-dlp"
+fi
+echo "yt-dlp binary at: ${YTDLP_BIN}"
 
 echo "[6/6] Configuring RapidLeech..."
 CONFIG_DIR="${RAPIDLEECH_DIR}/configs"
@@ -79,7 +90,7 @@ sed -i "s/'login' => false,/'login' => true,/" "${RAPIDLEECH_DIR}/configs/config
 sed -i "s/'users' => array('test' => 'test'),/'users' => array('${RAPIDLEECH_USERNAME}' => '${RAPIDLEECH_PASSWORD}'),/" "${RAPIDLEECH_DIR}/configs/config.php"
 sed -i "s/'bw_save' => false,/'bw_save' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
 # Configure yt-dlp binary path
-sed -i "s|'ytdlp_binary' => '',|'ytdlp_binary' => '${YTDLP_DIR}/yt-dlp',|" "${RAPIDLEECH_DIR}/configs/config.php"
+sed -i "s|'ytdlp_binary' => '',|'ytdlp_binary' => '${YTDLP_BIN}',|" "${RAPIDLEECH_DIR}/configs/config.php"
 
 # Set file permissions
 chmod 755 "${RAPIDLEECH_DIR}"
@@ -90,7 +101,7 @@ chmod 644 "${CONFIG_DIR}/config.php"
 echo "[7/7] Verifying installation..."
 php7.4 --version
 cloudflared --version
-"${YTDLP_DIR}/yt-dlp" --version
+python3 "${YTDLP_BIN}" --version 2>/dev/null || "${YTDLP_BIN}" --version
 
 echo "=== Installation complete ==="
 echo "RapidLeech installed at: ${RAPIDLEECH_DIR}"
