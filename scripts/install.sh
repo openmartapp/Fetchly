@@ -36,7 +36,6 @@ sudo apt-get install -y \
   php${PHP_VERSION}-cli \
   php${PHP_VERSION}-common \
   php${PHP_VERSION}-curl \
-  php${PHP_VERSION}-openssl \
   php${PHP_VERSION}-mbstring \
   php${PHP_VERSION}-xml \
   php${PHP_VERSION}-gd \
