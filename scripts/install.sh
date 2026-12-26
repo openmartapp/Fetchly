@@ -55,7 +55,13 @@ if [ -d "${RAPIDLEECH_DIR}" ]; then
 fi
 git clone --branch "${RAPIDLEECH_TAG}" --depth 1 "${RAPIDLEECH_REPO}" "${RAPIDLEECH_DIR}"
 
-echo "[5/6] Configuring RapidLeech..."
+echo "[5/6] Installing yt-dlp binary..."
+YTDLP_DIR="${RAPIDLEECH_DIR}/bin"
+mkdir -p "${YTDLP_DIR}"
+curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "${YTDLP_DIR}/yt-dlp"
+chmod +x "${YTDLP_DIR}/yt-dlp"
+
+echo "[6/6] Configuring RapidLeech..."
 CONFIG_DIR="${RAPIDLEECH_DIR}/configs"
 mkdir -p "${CONFIG_DIR}"
 
@@ -71,6 +77,8 @@ sed -i "s/'secretkey' => '',/'secretkey' => '${SECRET_KEY}',/" "${RAPIDLEECH_DIR
 sed -i "s/'login' => false,/'login' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
 sed -i "s/'users' => array('test' => 'test'),/'users' => array('${RAPIDLEECH_USERNAME}' => '${RAPIDLEECH_PASSWORD}'),/" "${RAPIDLEECH_DIR}/configs/config.php"
 sed -i "s/'bw_save' => false,/'bw_save' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
+# Configure yt-dlp binary path
+sed -i "s|'ytdlp_binary' => '',|'ytdlp_binary' => '${YTDLP_DIR}/yt-dlp',|" "${RAPIDLEECH_DIR}/configs/config.php"
 
 # Set file permissions
 chmod 755 "${RAPIDLEECH_DIR}"
@@ -78,9 +86,10 @@ chmod 666 "${CONFIG_DIR}/files.lst" 2>/dev/null || true
 chmod 777 "${RAPIDLEECH_DIR}/files" 2>/dev/null || true
 chmod 644 "${CONFIG_DIR}/config.php"
 
-echo "[6/6] Verifying installation..."
+echo "[7/7] Verifying installation..."
 php7.4 --version
 cloudflared --version
+yt-dlp --version
 
 echo "=== Installation complete ==="
 echo "RapidLeech installed at: ${RAPIDLEECH_DIR}"
