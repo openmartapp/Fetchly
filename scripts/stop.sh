@@ -42,4 +42,14 @@ pkill -f "php -S" 2>/dev/null || true
 # Clean up temporary PID files
 rm -f "${PHP_PID_FILE}" "${TUNNEL_PID_FILE}"
 
+# Free up disk space: clean apt cache, pip cache, and RapidLeech downloaded files
+echo "Cleaning up disk space..."
+apt-get clean 2>/dev/null || true
+rm -rf /var/cache/apt/archives/* 2>/dev/null || true
+pip cache purge 2>/dev/null || true
+RAPIDLEECH_DIR="${HOME}/rapidleech"
+if [ -d "${RAPIDLEECH_DIR}/files" ]; then
+  rm -rf "${RAPIDLEECH_DIR}/files"/* 2>/dev/null || true
+fi
+
 echo "=== RapidLeech Server Stopped ==="
