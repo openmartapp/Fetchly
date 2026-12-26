@@ -9,8 +9,8 @@ echo "=== RapidLeech Installation ==="
 # Configuration
 PHP_VERSION="7.4"
 RAPIDLEECH_DIR="${HOME}/rapidleech"
-RAPIDLEECH_REPO="https://github.com/rapidleech/rapidleech.git"
-RAPIDLEECH_TAG="rev_42"
+RAPIDLEECH_REPO="https://github.com/PBhadoo/Rapidleech.git"
+RAPIDLEECH_TAG="main"
 WEB_HOST="127.0.0.1"
 WEB_PORT="8000"
 
@@ -70,13 +70,7 @@ sed -i "s/^\$default_options = array/\$options = array/" "${RAPIDLEECH_DIR}/conf
 sed -i "s/'secretkey' => '',/'secretkey' => '${SECRET_KEY}',/" "${RAPIDLEECH_DIR}/configs/config.php"
 sed -i "s/'login' => false,/'login' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
 sed -i "s/'users' => array('test' => 'test'),/'users' => array('${RAPIDLEECH_USERNAME}' => '${RAPIDLEECH_PASSWORD}'),/" "${RAPIDLEECH_DIR}/configs/config.php"
-sed -i "s/'disable_phpinfo' => false,/'disable_phpinfo' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
-sed -i "s/'disable_debug' => false,/'disable_debug' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
 sed -i "s/'bw_save' => false,/'bw_save' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
-
-# Add $secretkey global variable (used by encrypt()/decrypt() in classes/other.php)
-# Must use <?php ?> tags because config.php ends with ?> (anything after is output as HTML)
-printf '<?php\n$secretkey = '\''%s'\'';\n?>\n' "${SECRET_KEY}" >> "${RAPIDLEECH_DIR}/configs/config.php"
 
 # Set file permissions
 chmod 755 "${RAPIDLEECH_DIR}"
@@ -84,20 +78,7 @@ chmod 666 "${CONFIG_DIR}/files.lst" 2>/dev/null || true
 chmod 777 "${RAPIDLEECH_DIR}/files" 2>/dev/null || true
 chmod 644 "${CONFIG_DIR}/config.php"
 
-echo "[6/6] Patching RapidLeech for PHP 8.x compatibility..."
-# Fix unparenthesized nested ternary operators (PHP 8.0+ fatal error) in classes/other.php sec2time()
-if [ -f "${RAPIDLEECH_DIR}/classes/other.php" ]; then
-  sed -i 's/\$hour = (\$hour > 1) ? \$hour \. " ".lang(129)\. " " : (\$hour == 1) ? \$hour \. " ".lang(130)\. " " : "";/\$hour = (\$hour > 1) ? \$hour . " ".lang(129)." " : ((\$hour == 1) ? \$hour . " ".lang(130)." " : "");/' "${RAPIDLEECH_DIR}/classes/other.php"
-  sed -i 's/\$min = (\$min > 1) ? \$min \. " ".lang(131)\. " " : (\$min == 1) ? \$min \. " ".lang(132)\. " " : "";/\$min = (\$min > 1) ? \$min . " ".lang(131)." " : ((\$min == 1) ? \$min . " ".lang(132)." " : "");/' "${RAPIDLEECH_DIR}/classes/other.php"
-  sed -i 's/\$sec = (\$sec > 1) ? \$sec \. " ".lang(133) : (\$sec == 1 || \$sec == 0) ? \$sec \. " ".lang(134) : "";/\$sec = (\$sec > 1) ? \$sec . " ".lang(133) : ((\$sec == 1 || \$sec == 0) ? \$sec . " ".lang(134) : "");/' "${RAPIDLEECH_DIR}/classes/other.php"
-fi
-# Guard constant redefinition in configs/setup.php (index.php defines them first)
-if [ -f "${RAPIDLEECH_DIR}/configs/setup.php" ]; then
-  sed -i "s/define('RAPIDLEECH', 'yes');/if (!defined('RAPIDLEECH')) { define('RAPIDLEECH', 'yes'); }/" "${RAPIDLEECH_DIR}/configs/setup.php"
-  sed -i "s/define ('CONFIG_DIR', 'configs\/');/if (!defined('CONFIG_DIR')) { define('CONFIG_DIR', 'configs\/'); }/" "${RAPIDLEECH_DIR}/configs/setup.php"
-fi
-
-echo "[7/7] Verifying installation..."
+echo "[6/6] Verifying installation..."
 php7.4 --version
 cloudflared --version
 
