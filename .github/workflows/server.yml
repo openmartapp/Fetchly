@@ -34,9 +34,9 @@ jobs:
           RAPIDLEECH_PASSWORD: ${{ secrets.RAPIDLEECH_PASSWORD }}
 
       - name: Wait for session rotation
-        run: sleep ${SESSION_ROTATION_MINUTES:-290}m
+        run: sleep ${SESSION_DURATION:-290}m
         env:
-          SESSION_ROTATION_MINUTES: ${{ secrets.SESSION_ROTATION_MINUTES }}
+          SESSION_DURATION: ${{ secrets.SESSION_DURATION }}
 
       - name: Rotate session
         run: ./scripts/rotate-session.sh
