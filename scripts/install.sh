@@ -98,6 +98,68 @@ chmod 666 "${CONFIG_DIR}/files.lst" 2>/dev/null || true
 chmod 777 "${RAPIDLEECH_DIR}/files" 2>/dev/null || true
 chmod 644 "${CONFIG_DIR}/config.php"
 
+# Save session duration info for end-user countdown timer
+SESSION_DURATION_MINUTES="${SESSION_DURATION:-290}"
+START_TIME=$(date +%s)
+cat > "${RAPIDLEECH_DIR}/configs/session_info.json" << EOF
+{
+  "duration_minutes": ${SESSION_DURATION_MINUTES},
+  "start_time": ${START_TIME}
+}
+EOF
+chmod 644 "${RAPIDLEECH_DIR}/configs/session_info.json"
+
+# Patch header.php to add session countdown timer
+HEADER_FILE="${RAPIDLEECH_DIR}/templates/flavor/header.php"
+if [ -f "${HEADER_FILE}" ]; then
+  # Inject CSS for timer
+  sed -i 's|</head>|<style>\n#session-timer {\n  position: fixed;\n  top: 10px;\n  right: 10px;\n  background: rgba(0,0,0,0.7);\n  color: #fff;\n  padding: 8px 12px;\n  border-radius: 6px;\n  font-family: monospace;\n  font-size: 14px;\n  z-index: 9999;\n  border: 1px solid #555;\n}\n#session-timer.warn { color: #ffeb3b; border-color: #ff9800; }\n#session-timer.danger { color: #ff5252; border-color: #f44336; }\n</style>\n</head>|' "${HEADER_FILE}"
+  # Inject timer HTML after <main> tag
+  sed -i 's|<main>|<main>\n    <div id="session-timer">⏳ Session: <span id="timer-display">--:--</span></div>|' "${HEADER_FILE}"
+  # Inject JavaScript before </body> or at end of file
+  cat >> "${HEADER_FILE}" << 'JSEOF'
+
+<script type="text/javascript">
+(function() {
+  var timerEl = document.getElementById('session-timer');
+  var displayEl = document.getElementById('timer-display');
+  if (!timerEl || !displayEl) return;
+
+  fetch('configs/session_info.json')
+    .then(function(r) { return r.json(); })
+    .then(function(info) {
+      var durationMs = info.duration_minutes * 60 * 1000;
+      var startMs = info.start_time * 1000;
+      var endMs = startMs + durationMs;
+
+      function update() {
+        var now = Date.now();
+        var remaining = endMs - now;
+        if (remaining <= 0) {
+          displayEl.textContent = '00:00';
+          timerEl.className = 'danger';
+          timerEl.title = 'Session đã hết hạn, sẽ reset sớm';
+          return;
+        }
+        var totalSec = Math.floor(remaining / 1000);
+        var h = Math.floor(totalSec / 3600);
+        var m = Math.floor((totalSec % 3600) / 60);
+        var s = totalSec % 60;
+        displayEl.textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        if (remaining < 10 * 60 * 1000) timerEl.className = 'danger';
+        else if (remaining < 30 * 60 * 1000) timerEl.className = 'warn';
+      }
+      update();
+      setInterval(update, 1000);
+    })
+    .catch(function() {
+      displayEl.textContent = '--:--';
+    });
+})();
+</script>
+JSEOF
+fi
+
 echo "[7/7] Verifying installation..."
 php7.4 --version
 cloudflared --version
