@@ -113,7 +113,7 @@ chmod 644 "${RAPIDLEECH_DIR}/configs/session_info.json"
 HEADER_FILE="${RAPIDLEECH_DIR}/templates/flavor/header.php"
 if [ -f "${HEADER_FILE}" ]; then
   # Inject CSS for timer
-  sed -i 's|</head>|<style>\n#session-timer {\n  position: fixed;\n  top: 8px;\n  right: 8px;\n  background: rgba(0,0,0,0.7);\n  color: #fff;\n  padding: 4px 8px;\n  border-radius: 4px;\n  font-family: monospace;\n  font-size: 12px;\n  z-index: 9999;\n  border: 1px solid #555;\n}\n#session-timer.warn { color: #ffeb3b; border-color: #ff9800; }\n#session-timer.danger { color: #ff5252; border-color: #f44336; }\n</style>\n</head>|' "${HEADER_FILE}"
+  sed -i 's|</head>|<style>\n#session-timer {\n  position: fixed;\n  top: 8px;\n  right: 8px;\n  background: rgba(0,0,0,0.7);\n  color: #fff;\n  padding: 3px 6px;\n  border-radius: 4px;\n  font-family: monospace;\n  font-size: 12px;\n  z-index: 9999;\n  border: 1px solid #555;\n}\n#session-timer.warn { color: #ffeb3b; border-color: #ff9800; }\n#session-timer.danger { color: #ff5252; border-color: #f44336; }\n</style>\n</head>|' "${HEADER_FILE}"
   # Inject timer HTML after <main> tag
   sed -i 's|<main>|<main>\n    <div id="session-timer">⏳ Session: <span id="timer-display">--:--</span></div>|' "${HEADER_FILE}"
   # Inject JavaScript before </body> or at end of file
