@@ -1,0 +1,289 @@
+version: 2.1
+
+orbs:
+  # No third-party orbs required; all steps are inline below.
+
+jobs:
+  build-and-deploy:
+    machine:
+      image: ubuntu-2204:2024.04-1
+    resource_class: large
+    environment:
+      PHP_VERSION: "7.4"
+      RAPIDLEECH_DIR: "/home/circleci/rapidleech"
+      WEB_HOST: "127.0.0.1"
+      WEB_PORT: "8000"
+      SESSION_DURATION: "290"
+    steps:
+      - checkout
+
+      - run:
+          name: Install system dependencies
+          command: |
+            sudo apt-get update -y
+            sudo apt-get install -y software-properties-common curl gnupg ca-certificates unzip
+
+      - run:
+          name: Install PHP 7.4 and extensions
+          command: |
+            curl -fsSL https://packages.sury.org/php/apt.gpg | sudo gpg --dearmor -o /usr/share/keyrings/sury-php-archive-keyring.gpg
+            echo "deb [signed-by=/usr/share/keyrings/sury-php-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/sury-php.list
+            sudo apt-get update -y
+            sudo apt-get install -y \
+              php${PHP_VERSION} \
+              php${PHP_VERSION}-cli \
+              php${PHP_VERSION}-common \
+              php${PHP_VERSION}-curl \
+              php${PHP_VERSION}-mbstring \
+              php${PHP_VERSION}-xml \
+              php${PHP_VERSION}-gd
+
+      - run:
+          name: Install cloudflared
+          command: |
+            mkdir -p --mode=0755 /usr/share/keyrings
+            curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+            echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main" | sudo tee /etc/apt/sources.list.d/cloudflared.list
+            sudo apt-get update -y
+            sudo apt-get install -y cloudflared
+
+      - run:
+          name: Clone RapidLeech
+          command: |
+            if [ -d "${RAPIDLEECH_DIR}" ]; then
+              rm -rf "${RAPIDLEECH_DIR}"
+            fi
+            git clone --branch main --depth 1 https://github.com/PBhadoo/Rapidleech.git "${RAPIDLEECH_DIR}"
+
+      - run:
+          name: Install yt-dlp
+          command: |
+            sudo apt-get install -y python3-pip 2>/dev/null || true
+            pip3 install --break-system-packages "yt-dlp<2025.01.01" 2>/dev/null || pip3 install "yt-dlp<2025.01.01" --user
+            YTDLP_BIN=$(pip3 show yt-dlp 2>/dev/null | grep -i location | cut -d' ' -f2)/yt_dlp/__main__.py
+            if [ ! -f "$YTDLP_BIN" ]; then
+              YTDLP_BIN=$(which yt-dlp 2>/dev/null || echo "")
+            fi
+            if [ -z "$YTDLP_BIN" ]; then
+              mkdir -p "${RAPIDLEECH_DIR}/bin"
+              curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "${RAPIDLEECH_DIR}/bin/yt-dlp"
+              chmod +x "${RAPIDLEECH_DIR}/bin/yt-dlp"
+              YTDLP_BIN="${RAPIDLEECH_DIR}/bin/yt-dlp"
+            fi
+            echo "YTDLP_BIN=${YTDLP_BIN}" >> $BASH_ENV
+
+      - run:
+          name: Configure RapidLeech
+          command: |
+            set -euo pipefail
+
+            : "${CF_TUNNEL_TOKEN:?CF_TUNNEL_TOKEN environment variable is required}"
+            : "${RAPIDLEECH_URL:?RAPIDLEECH_URL environment variable is required}"
+
+            RAPIDLEECH_USERNAME="${RAPIDLEECH_USERNAME:-admin}"
+            RAPIDLEECH_PASSWORD="${RAPIDLEECH_PASSWORD:-changeme}"
+
+            CONFIG_DIR="${RAPIDLEECH_DIR}/configs"
+            mkdir -p "${CONFIG_DIR}"
+
+            SECRET_KEY=$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | base64 | tr -dc 'a-zA-Z0-9' | head -c 32)
+
+            cp "${RAPIDLEECH_DIR}/configs/default.php" "${RAPIDLEECH_DIR}/configs/config.php"
+            sed -i "s/^\$default_options = array/\$options = array/" "${RAPIDLEECH_DIR}/configs/config.php"
+            sed -i "s/'secretkey' => '',/'secretkey' => '${SECRET_KEY}',/" "${RAPIDLEECH_DIR}/configs/config.php"
+            sed -i "s/'login' => false,/'login' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
+            sed -i "s/'users' => array('test' => 'test'),/'users' => array('${RAPIDLEECH_USERNAME}' => '${RAPIDLEECH_PASSWORD}'),/" "${RAPIDLEECH_DIR}/configs/config.php"
+            sed -i "s/'bw_save' => false,/'bw_save' => true,/" "${RAPIDLEECH_DIR}/configs/config.php"
+            sed -i "s|'ytdlp_binary' => '',|'ytdlp_binary' => '${YTDLP_BIN}',|" "${RAPIDLEECH_DIR}/configs/config.php"
+
+            chmod 755 "${RAPIDLEECH_DIR}"
+            chmod 666 "${CONFIG_DIR}/files.lst" 2>/dev/null || true
+            chmod 777 "${RAPIDLEECH_DIR}/files" 2>/dev/null || true
+            chmod 644 "${CONFIG_DIR}/config.php"
+
+            SESSION_DURATION_MINUTES="${SESSION_DURATION:-290}"
+            START_TIME=$(date +%s)
+            cat > "${RAPIDLEECH_DIR}/configs/session_info.json" << EOF
+            {
+              "duration_minutes": ${SESSION_DURATION_MINUTES},
+              "start_time": ${START_TIME}
+            }
+            EOF
+            chmod 644 "${RAPIDLEECH_DIR}/configs/session_info.json"
+
+      - run:
+          name: Start PHP web server
+          background: true
+          command: |
+            set -euo pipefail
+
+            RAPIDLEECH_DIR="${HOME}/rapidleech"
+            WEB_HOST="127.0.0.1"
+            WEB_PORT="8000"
+            PID_DIR="${HOME}/.rapidleech-pids"
+            PHP_PID_FILE="${PID_DIR}/php.pid"
+            LOG_DIR="${HOME}/.rapidleech-logs"
+            PHP_LOG="${LOG_DIR}/php.log"
+
+            mkdir -p "${PID_DIR}" "${LOG_DIR}" "${RAPIDLEECH_DIR}/files"
+
+            cd "${RAPIDLEECH_DIR}"
+            nohup php7.4 -S "${WEB_HOST}:${WEB_PORT}" -t "${RAPIDLEECH_DIR}" > "${PHP_LOG}" 2>&1 &
+            echo $! > "${PHP_PID_FILE}"
+
+            echo "Waiting for PHP server to be ready..."
+            PHP_READY=false
+            for i in $(seq 1 30); do
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://${WEB_HOST}:${WEB_PORT}/" 2>/dev/null || echo "000")
+              if [ "${HTTP_CODE}" != "000" ] && [ "${HTTP_CODE}" != "000000" ]; then
+                echo "PHP server is ready (HTTP ${HTTP_CODE})."
+                PHP_READY=true
+                break
+              fi
+              if ! kill -0 "$(cat ${PHP_PID_FILE})" 2>/dev/null; then
+                echo "ERROR: PHP server process exited. Logs:"
+                cat "${PHP_LOG}" 2>/dev/null || true
+                exit 1
+              fi
+              sleep 1
+            done
+
+            if [ "${PHP_READY}" = "false" ]; then
+              echo "ERROR: PHP server did not become ready. Logs:"
+              cat "${PHP_LOG}" 2>/dev/null || true
+              exit 1
+            fi
+
+      - run:
+          name: Start Cloudflare Tunnel
+          background: true
+          command: |
+            set -euo pipefail
+
+            : "${CF_TUNNEL_TOKEN:?CF_TUNNEL_TOKEN environment variable is required}"
+
+            TUNNEL_PID_FILE="${HOME}/.rapidleech-pids/tunnel.pid"
+            TUNNEL_LOG="${HOME}/.rapidleech-logs/tunnel.log"
+
+            export CF_TUNNEL_TOKEN
+            nohup cloudflared tunnel run --token "${CF_TUNNEL_TOKEN}" > "${TUNNEL_LOG}" 2>&1 &
+            echo $! > "${TUNNEL_PID_FILE}"
+
+            echo "Waiting for Cloudflare Tunnel to be ready..."
+            for i in $(seq 1 30); do
+              if kill -0 "$(cat ${TUNNEL_PID_FILE})" 2>/dev/null; then
+                if grep -q "Connection established\|Connected\|tunnel run\|success" "${TUNNEL_LOG}" 2>/dev/null; then
+                  echo "Cloudflare Tunnel is ready."
+                  break
+                fi
+              else
+                echo "ERROR: Cloudflare Tunnel process exited. Logs:"
+                cat "${TUNNEL_LOG}"
+                exit 1
+              fi
+              sleep 1
+            done
+
+      - run:
+          name: Wait for session rotation
+          command: |
+            sleep ${SESSION_DURATION:-290}m
+
+      - run:
+          name: Rotate session
+          command: |
+            set -euo pipefail
+
+            : "${GH_DISPATCH_TOKEN:?GH_DISPATCH_TOKEN environment variable is required}"
+
+            WORKFLOW_FILE="ci.yml"
+            API_VERSION="2026-03-10"
+
+            REPO="${CIRCLECI_REPOSITORY_URL:-}"
+            if [ -z "${REPO}" ]; then
+              echo "ERROR: CIRCLECI_REPOSITORY_URL environment variable is not set."
+              exit 1
+            fi
+
+            # Extract owner/repo from git URL (https://github.com/owner/repo.git)
+            OWNER_REPO=$(echo "${REPO}" | sed 's|.*github.com[:/]||' | sed 's|\.git$||')
+            OWNER="${OWNER_REPO%%/*}"
+            REPO_NAME="${OWNER_REPO#*/}"
+
+            echo "Repository: ${OWNER}/${REPO_NAME}"
+            echo "Workflow: ${WORKFLOW_FILE}"
+
+            echo "Dispatching next workflow run..."
+            RESPONSE=$(curl -s -w "\n%{http_code}" \
+              -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${GH_DISPATCH_TOKEN}" \
+              -H "X-GitHub-Api-Version: ${API_VERSION}" \
+              "https://api.github.com/repos/${OWNER}/${REPO_NAME}/actions/workflows/${WORKFLOW_FILE}/dispatches" \
+              -d "{\"ref\": \"main\"}")
+
+            HTTP_CODE=$(echo "${RESPONSE}" | tail -n1)
+            BODY=$(echo "${RESPONSE}" | sed '$d')
+
+            if [ "${HTTP_CODE}" = "200" ]; then
+              RUN_ID=$(echo "${BODY}" | grep -o '"workflow_run_id":[0-9]*' | grep -o '[0-9]*' || echo "unknown")
+              echo "SUCCESS: Next workflow dispatched."
+              echo "Workflow run ID: ${RUN_ID}"
+              echo "View at: https://github.com/${OWNER}/${REPO_NAME}/actions/runs/${RUN_ID}"
+            else
+              echo "ERROR: Workflow dispatch failed with HTTP ${HTTP_CODE}."
+              echo "Response: ${BODY}"
+              exit 1
+            fi
+
+      - run:
+          name: Stop services
+          when: always
+          command: |
+            set +e
+
+            PID_DIR="${HOME}/.rapidleech-pids"
+            TUNNEL_PID_FILE="${PID_DIR}/tunnel.pid"
+            PHP_PID_FILE="${PID_DIR}/php.pid"
+
+            if [ -f "${TUNNEL_PID_FILE}" ]; then
+              TUNNEL_PID=$(cat "${TUNNEL_PID_FILE}")
+              if kill -0 "${TUNNEL_PID}" 2>/dev/null; then
+                echo "Stopping Cloudflare Tunnel (PID ${TUNNEL_PID})..."
+                kill "${TUNNEL_PID}" 2>/dev/null || true
+                sleep 2
+                kill -9 "${TUNNEL_PID}" 2>/dev/null || true
+              fi
+              rm -f "${TUNNEL_PID_FILE}"
+            fi
+
+            if [ -f "${PHP_PID_FILE}" ]; then
+              PHP_PID=$(cat "${PHP_PID_FILE}")
+              if kill -0 "${PHP_PID}" 2>/dev/null; then
+                echo "Stopping PHP web server (PID ${PHP_PID})..."
+                kill "${PHP_PID}" 2>/dev/null || true
+                sleep 2
+                kill -9 "${PHP_PID}" 2>/dev/null || true
+              fi
+              rm -f "${PHP_PID_FILE}"
+            fi
+
+            pkill -f "cloudflared tunnel" 2>/dev/null || true
+            pkill -f "php -S" 2>/dev/null || true
+
+            rm -f "${PHP_PID_FILE}" "${TUNNEL_PID_FILE}"
+
+            echo "Cleaning up disk space..."
+            apt-get clean 2>/dev/null || true
+            rm -rf /var/cache/apt/archives/* 2>/dev/null || true
+            pip cache purge 2>/dev/null || true
+
+            RAPIDLEECH_DIR="${HOME}/rapidleech"
+            if [ -d "${RAPIDLEECH_DIR}/files" ]; then
+              rm -rf "${RAPIDLEECH_DIR}/files"/* 2>/dev/null || true
+            fi
+
+workflows:
+  rapidleech-ci:
+    jobs:
+      - build-and-deploy
