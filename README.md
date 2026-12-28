@@ -1,14 +1,16 @@
 # RapidLeech on GitHub Actions
 
-A temporary RapidLeech download server hosted on GitHub Actions and exposed via Cloudflare Tunnel.
+A temporary RapidLeech download server hosted on GitHub Actions and exposed via Cloudflare Tunnel or Tailscale.
 
 ## Overview
 
-This project provides an ephemeral RapidLeech download server running on GitHub-hosted Ubuntu runners. Cloudflare Tunnel exposes the local web server to the internet through a stable hostname. The server is temporary and automatically rotates before reaching the GitHub Actions runner execution limit.
+This project provides an ephemeral RapidLeech download server running on GitHub-hosted Ubuntu runners. The server is exposed to the internet either through Cloudflare Tunnel (public hostname) or Tailscale (private tailnet). The server is temporary and automatically rotates before reaching the GitHub Actions runner execution limit.
 
 **Important:** This is an experimental, ephemeral download server, not a production VPS.
 
 ## Architecture
+
+### Cloudflare Tunnel mode
 
 ```
 User
@@ -29,21 +31,41 @@ RapidLeech
 Temporary Storage
 ```
 
+### Tailscale mode
+
+```
+User (in tailnet)
+  |
+  v
+Tailscale Network
+  |
+  v
+GitHub Actions Runner
+  |
+  v
+RapidLeech
+  |
+  v
+Temporary Storage
+```
+
 ## Repository Structure
 
 ```
 rapidleech-runner/
+├── .circleci/
+│   └── config.yml        # CircleCI pipeline configuration
 ├── .github/
 │   └── workflows/
-│       └── server.yml        # Main GitHub Actions workflow
+│       └── server.yml    # Main GitHub Actions workflow
 ├── scripts/
-│   ├── install.sh            # Install PHP, cloudflared, RapidLeech
-│   ├── start.sh              # Start PHP server + Cloudflare Tunnel
-│   ├── stop.sh               # Stop services gracefully
-│   └── rotate-session.sh     # Dispatch next workflow run
+│   ├── install.sh        # Install PHP, cloudflared, tailscale, RapidLeech
+│   ├── start.sh          # Start PHP server + Cloudflare Tunnel and/or Tailscale
+│   ├── stop.sh           # Stop services gracefully
+│   └── rotate-session.sh # Dispatch next workflow run
 ├── .gitignore
 ├── README.md
-└── IMPLEMENTATION.md
+└── implementation.md
 ```
 
 ## Required GitHub Secrets
@@ -78,6 +100,15 @@ Scope the token to this repository only. Set an expiration date.
 
 The tunnel token allows `cloudflared` to connect to an existing tunnel without creating a new one. No Cloudflare account credentials are stored in the repository.
 
+## Tailscale Setup
+
+1. Generate a Tailscale auth key in the Tailscale admin console (https://login.tailscale.com/admin/settings/keys).
+   - Use an ephemeral key for single-use runners, or a reusable key with appropriate ACLs.
+2. Add the key as the `TAILSCALE_AUTH_KEY` secret in GitHub.
+3. Ensure your tailnet ACLs allow the runner node to access desired resources.
+
+When `TAILSCALE_AUTH_KEY` is set, the runner joins your tailnet and RapidLeech is reachable at the Tailscale-assigned IP address (e.g., `100.x.y.z:8000`).
+
 ## Usage
 
 ### Launch the workflow
@@ -85,7 +116,7 @@ The tunnel token allows `cloudflared` to connect to an existing tunnel without c
 1. Go to the **Actions** tab in your GitHub repository.
 2. Select the **RapidLeech Server** workflow.
 3. Click **Run workflow** and choose the `main` branch.
-4. The workflow will install RapidLeech, start the server, and expose it via Cloudflare Tunnel.
+4. The workflow will install RapidLeech, start the server, and expose it via Cloudflare Tunnel and/or Tailscale (whichever secrets are configured).
 
 ### Session Rotation
 
@@ -100,7 +131,7 @@ A short downtime during session rotation is acceptable. Active downloads may be 
 
 - All credentials are stored in GitHub Secrets and never hardcoded.
 - The PHP web server binds to `127.0.0.1` only (localhost).
-- No inbound ports are opened; Cloudflare Tunnel uses outbound-only connections.
+- No inbound ports are opened; Cloudflare Tunnel and Tailscale use outbound-only connections.
 - Secrets are never printed in workflow logs.
 - Shell tracing (`set -x`) is disabled in scripts handling secrets.
 - RapidLeech admin login is enabled with credentials from secrets.
@@ -116,8 +147,9 @@ RapidLeech is a PHP 5.x-era application. This project uses **PHP 7.4** (installe
 - [ ] Ubuntu runner initializes successfully.
 - [ ] RapidLeech installs successfully.
 - [ ] RapidLeech starts and passes a local health check.
-- [ ] Cloudflare Tunnel starts using the repository secret.
-- [ ] RapidLeech is reachable through the configured public hostname.
+- [ ] Cloudflare Tunnel starts using the repository secret (if configured).
+- [ ] Tailscale joins the tailnet using the repository secret (if configured).
+- [ ] RapidLeech is reachable through the configured public hostname or Tailscale IP.
 - [ ] No credential is hardcoded.
 - [ ] No secret is exposed in workflow logs.
 - [ ] Workflow automatically dispatches the next session after approximately 290 minutes.
