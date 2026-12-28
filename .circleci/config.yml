@@ -163,7 +163,10 @@ jobs:
           command: |
             set -euo pipefail
 
-            : "${CF_TUNNEL_TOKEN:?CF_TUNNEL_TOKEN environment variable is required}"
+            if [ -z "${CF_TUNNEL_TOKEN:-}" ]; then
+              echo "Skipping Cloudflare Tunnel (CF_TUNNEL_TOKEN not set)."
+              exit 0
+            fi
 
             TUNNEL_PID_FILE="${HOME}/.rapidleech-pids/tunnel.pid"
             TUNNEL_LOG="${HOME}/.rapidleech-logs/tunnel.log"
@@ -193,7 +196,10 @@ jobs:
           command: |
             set -euo pipefail
 
-            : "${TAILSCALE_AUTH_KEY:?TAILSCALE_AUTH_KEY environment variable is required}"
+            if [ -z "${TAILSCALE_AUTH_KEY:-}" ]; then
+              echo "Skipping Tailscale (TAILSCALE_AUTH_KEY not set)."
+              exit 0
+            fi
 
             PID_DIR="${HOME}/.rapidleech-pids"
             TAILSCALE_PID_FILE="${PID_DIR}/tailscaled.pid"

@@ -52,12 +52,14 @@ Store the following secrets in your GitHub repository (Settings > Secrets and va
 
 | Secret | Description | Required |
 |--------|-------------|----------|
-| `CF_TUNNEL_TOKEN` | Cloudflare Named Tunnel token | Yes |
 | `RAPIDLEECH_URL` | Public RapidLeech URL (tunnel hostname) | Yes |
 | `RAPIDLEECH_USERNAME` | Administrative username | Yes |
 | `RAPIDLEECH_PASSWORD` | Administrative password | Yes |
 | `GH_DISPATCH_TOKEN` | GitHub token for workflow dispatch | Yes |
-| `TAILSCALE_AUTH_KEY` | Tailscale auth key for joining the tailnet | Yes |
+| `CF_TUNNEL_TOKEN` | Cloudflare Named Tunnel token | No* |
+| `TAILSCALE_AUTH_KEY` | Tailscale auth key for joining the tailnet | No* |
+
+\* At least one of `CF_TUNNEL_TOKEN` or `TAILSCALE_AUTH_KEY` should be set to expose the server externally. If neither is set, the server runs on localhost only.
 
 ### GH_DISPATCH_TOKEN Permissions
 

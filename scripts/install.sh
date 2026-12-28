@@ -15,7 +15,6 @@ WEB_HOST="127.0.0.1"
 WEB_PORT="8000"
 
 # Required environment variables
-: "${CF_TUNNEL_TOKEN:?CF_TUNNEL_TOKEN secret is required}"
 : "${RAPIDLEECH_URL:?RAPIDLEECH_URL secret is required}"
 
 # Optional credentials with secure defaults
