@@ -49,7 +49,10 @@ echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudf
 sudo apt-get update -y
 sudo apt-get install -y cloudflared
 
-echo "[4/6] Downloading RapidLeech (${RAPIDLEECH_TAG})..."
+echo "[4/6] Installing Tailscale..."
+curl -fsSL https://tailscale.com/install.sh | sh
+
+echo "[5/6] Downloading RapidLeech (${RAPIDLEECH_TAG})..."
 if [ -d "${RAPIDLEECH_DIR}" ]; then
   rm -rf "${RAPIDLEECH_DIR}"
 fi

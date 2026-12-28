@@ -24,6 +24,7 @@ jobs:
           RAPIDLEECH_URL: ${{ secrets.RAPIDLEECH_URL }}
           RAPIDLEECH_USERNAME: ${{ secrets.RAPIDLEECH_USERNAME }}
           RAPIDLEECH_PASSWORD: ${{ secrets.RAPIDLEECH_PASSWORD }}
+          TAILSCALE_AUTH_KEY: ${{ secrets.TAILSCALE_AUTH_KEY }}
 
       - name: Start RapidLeech
         run: ./scripts/start.sh
@@ -32,6 +33,7 @@ jobs:
           RAPIDLEECH_URL: ${{ secrets.RAPIDLEECH_URL }}
           RAPIDLEECH_USERNAME: ${{ secrets.RAPIDLEECH_USERNAME }}
           RAPIDLEECH_PASSWORD: ${{ secrets.RAPIDLEECH_PASSWORD }}
+          TAILSCALE_AUTH_KEY: ${{ secrets.TAILSCALE_AUTH_KEY }}
 
       - name: Wait for session rotation
         run: sleep ${SESSION_DURATION:-290}m

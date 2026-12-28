@@ -57,6 +57,7 @@ Store the following secrets in your GitHub repository (Settings > Secrets and va
 | `RAPIDLEECH_USERNAME` | Administrative username | Yes |
 | `RAPIDLEECH_PASSWORD` | Administrative password | Yes |
 | `GH_DISPATCH_TOKEN` | GitHub token for workflow dispatch | Yes |
+| `TAILSCALE_AUTH_KEY` | Tailscale auth key for joining the tailnet | Yes |
 
 ### GH_DISPATCH_TOKEN Permissions
 

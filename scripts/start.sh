@@ -19,6 +19,7 @@ TUNNEL_LOG="${LOG_DIR}/tunnel.log"
 
 # Required environment variables
 : "${CF_TUNNEL_TOKEN:?CF_TUNNEL_TOKEN secret is required}"
+: "${TAILSCALE_AUTH_KEY:?TAILSCALE_AUTH_KEY secret is required}"
 
 # Create directories
 mkdir -p "${PID_DIR}" "${LOG_DIR}" "${RAPIDLEECH_DIR}/files"
@@ -105,7 +106,43 @@ for i in $(seq 1 30); do
   sleep 1
 done
 
-echo "[3/3] Verifying server availability..."
+echo "[3/4] Starting Tailscale..."
+TAILSCALE_PID_FILE="${PID_DIR}/tailscaled.pid"
+TAILSCALE_LOG="${LOG_DIR}/tailscale.log"
+
+# Start tailscaled daemon
+nohup tailscaled > "${TAILSCALE_LOG}" 2>&1 &
+echo $! > "${TAILSCALE_PID_FILE}"
+
+# Wait for tailscaled to be ready
+echo "Waiting for Tailscale daemon to be ready..."
+TAILSCALE_READY=false
+for i in $(seq 1 30); do
+  if tailscale status >/dev/null 2>&1; then
+    echo "Tailscale daemon is ready."
+    TAILSCALE_READY=true
+    break
+  fi
+  if ! kill -0 "$(cat ${TAILSCALE_PID_FILE})" 2>/dev/null; then
+    echo "ERROR: Tailscale daemon process exited. Logs:"
+    cat "${TAILSCALE_LOG}" 2>/dev/null || true
+    exit 1
+  fi
+  sleep 1
+done
+
+if [ "${TAILSCALE_READY}" = "false" ]; then
+  echo "ERROR: Tailscale daemon did not become ready. Logs:"
+  cat "${TAILSCALE_LOG}" 2>/dev/null || true
+  exit 1
+fi
+
+# Authenticate and bring Tailscale up
+echo "Bringing Tailscale up..."
+export TAILSCALE_AUTH_KEY
+tailscale up --authkey="${TAILSCALE_AUTH_KEY}" --accept-routes --accept-dns=false
+
+echo "[4/4] Verifying server availability..."
 echo "RapidLeech is available at http://${WEB_HOST}:${WEB_PORT}/ (last checked: HTTP ${HTTP_CODE})"
 
 echo "=== RapidLeech Server Started ==="
